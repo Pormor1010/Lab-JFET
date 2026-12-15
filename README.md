@@ -43,6 +43,21 @@ Lab-JFET/
 
 With this convention, `V = mA * kOhm` (convenient for calculations).
 
+## Web demo (optional, local file)
+
+มีหน้าเว็บสาธิตแบบไฟล์เดียว (`web/index.html`) ที่ใช้สมการและเงื่อนไขเดียวกับ CLI — ไม่ต้องติดตั้งอะไรเพิ่มและไม่ต้องใช้ server
+
+เปิดได้ 2 วิธี:
+1. ดับเบิลคลิก `web/index.html` ใน File Explorer
+2. หรือใช้คำสั่ง:
+```powershell
+start web/index.html
+```
+
+หน้าเว็บมี 2 ส่วน:
+- **Transfer Characteristic** — กรอก `IDSS`, `VP` แล้วดูกราฟ `ID (mA)` vs `VGS (V)` พร้อมจุดสำคัญ
+- **Self-Bias Q-point** — กรอก `VDD`, `RD`, `RS` แล้วกด **Solve Q-point** เพื่อดู `IDQ, VGSQ, VS, VD, VDS` และสถานะ `VALID / WARNING`
+
 ## How to Run
 
 ### 1) Transfer characteristic (sample points)

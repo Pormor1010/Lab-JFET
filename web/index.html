@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JFET Analyzer — N-channel Transfer &amp; Self-Bias</title>
+<style>
+:root{--paper:#f3f7fa;--ink:#17344b;--navy:#103658;--teal:#07766e;--tint:#eaf6f2;--line:#cedde7;--muted:#486275;--warm:#a65a2c;--shade:#f6fafc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 "Noto Sans Thai",Tahoma,Arial,sans-serif}
+header{background:var(--navy);border-bottom:5px solid #27ac9c;color:#fff;padding:26px 0}
+.wrap{max-width:1080px;margin:auto;padding:0 20px}
+header h1{margin:0 0 6px;font-size:1.7rem;line-height:1.25}
+header p{margin:0;color:#d3efec;font-size:.92rem}
+main{max-width:1080px;margin:auto;padding:20px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin:0 0 18px}
+h2{color:var(--navy);font-size:1.15rem;margin:0 0 14px}
+h3{color:var(--navy);font-size:.98rem;margin:16px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:0 0 14px}
+label{display:block;font-weight:700;font-size:.85rem;color:var(--navy)}
+label span{display:block;font-weight:500;color:var(--muted);font-size:.78rem}
+input[type=number]{width:100%;margin-top:5px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;font:inherit;background:#fff;color:var(--ink)}
+input:focus{outline:3px solid var(--teal);outline-offset:1px}
+button{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:10px 18px;font:inherit;font-weight:700;cursor:pointer}
+button:hover{background:#065f59}
+button:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.msg{font-size:.88rem;border-radius:7px;padding:10px 13px;margin:0 0 14px}
+.msg.err{background:#fff4ea;border-left:4px solid var(--warm);color:#74421e}
+.msg.ok{background:var(--tint);border-left:4px solid var(--teal);color:#0d4f49}
+.plot{background:var(--shade);border:1px solid var(--line);border-radius:8px;padding:6px}
+svg{display:block;width:100%;height:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:12px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:#eaf2f8;color:var(--navy)}
+tr:nth-child(even) td{background:#f9fbfd}
+.badge{display:inline-block;padding:5px 12px;border-radius:999px;font-weight:700;font-size:.82rem}
+.badge.ok{background:#e2f3ef;color:#0d4f49;border:1px solid #9fd8ce}
+.badge.warn{background:#fff4ea;color:#8a4b20;border:1px solid #e8c3a3}
+.badge.err{background:#fdeaea;color:#8a2222;border:1px solid #e3a9a9}
+.q{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.q div{background:var(--shade);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.q b{display:block;font-size:1.25rem;color:var(--navy);font-variant-numeric:tabular-nums}
+.q small{color:var(--muted)}
+.checks{list-style:none;padding:0;margin:10px 0 0}
+.checks li{padding:5px 0 5px 26px;position:relative;font-size:.88rem}
+.checks li::before{position:absolute;left:0;font-weight:700}
+.checks li.pass::before{content:"✓";color:var(--teal)}
+.checks li.fail::before{content:"✕";color:var(--warm)}
+footer{max-width:1080px;margin:auto;padding:4px 20px 30px;color:var(--muted);font-size:.8rem}
+code{background:#eaf0f5;border-radius:3px;padding:1px 4px;font-size:.88em}
+@media(max-width:640px){main{padding:12px}.card{padding:15px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>JFET Analyzer · N-channel</h1>
+<p>Transfer Characteristic (Shockley) · Self-Bias Q-point · Model validity checks — ENG29 2121 Lab 05</p>
+</div></header>
+
+<main>
+<section class="card">
+<h2>1 · Transfer Characteristic</h2>
+<div class="grid">
+  <label>IDSS <span>mA (ต้อง &gt; 0)</span><input id="idss" type="number" value="8" step="0.1" min="0.001"></label>
+  <label>VP <span>V (ค่าลบ, VP = VGS(off))</span><input id="vp" type="number" value="-4" step="0.1" max="-0.001"></label>
+</div>
+<div id="transferMsg" class="msg ok">พร้อมคำนวณ — ใช้สมการ Shockley ในช่วง VP ≤ VGS ≤ 0</div>
+<div class="plot"><svg id="plot" viewBox="0 0 680 400" role="img" aria-label="กราฟ Transfer Characteristic ของ N-channel JFET"></svg></div>
+<h3>จุดสำคัญบนเส้นโค้ง</h3>
+<table id="transferTable"><thead><tr><th>VGS (V)</th><th>ID (mA)</th><th>Region</th></tr></thead><tbody></tbody></table>
+</section>
+
+<section class="card">
+<h2>2 · Self-Bias Q-point</h2>
+<div class="grid">
+  <label>VDD <span>V (ต้อง &gt; 0)</span><input id="vdd" type="number" value="15" step="0.5" min="0.1"></label>
+  <label>RD <span>kΩ (≥ 0)</span><input id="rd" type="number" value="2" step="0.1" min="0"></label>
+  <label>RS <span>kΩ (ต้อง &gt; 0)</span><input id="rs" type="number" value="1" step="0.1" min="0.01"></label>
+</div>
+<button id="solve" type="button">Solve Q-point</button>
+<div id="qout"></div>
+</section>
+</main>
+
+<footer>
+<p>Units: <code>mA, kΩ, V</code> — V = mA × kΩ. Model: Shockley <code>ID = IDSS(1 − VGS/VP)²</code> for <code>VP ≤ VGS ≤ 0</code>;
+<code>VGS ≤ VP</code> = cutoff; <code>VGS &gt; 0</code> = นอกขอบเขตแลบ. Saturation check: <code>VDS ≥ VGS − VP</code>.</p>
+</footer>
+
+<script>
+"use strict";
+
+/* ---------- model ---------- */
+function validateParams(idss, vp) {
+  if (!Number.isFinite(idss) || !Number.isFinite(vp)) return "กรุณากรอกตัวเลขให้ครบ";
+  if (idss <= 0) return "IDSS ต้องมากกว่า 0 mA";
+  if (vp >= 0) return "VP ต้องเป็นค่าลบ (N-channel: VP < 0)";
+  return null;
+}
+function shockley(vgs, idss, vp) {
+  if (vgs > 0) return { id: null, region: "invalid_scope" };
+  if (vgs <= vp) return { id: 0, region: "cutoff" };
+  const t = 1 - vgs / vp;
+  return { id: idss * t * t, region: "shockley_active" };
+}
+
+/* ---------- plot ---------- */
+const SVG_NS = "http://www.w3.org/2000/svg";
+const M = { l: 64, r: 26, t: 22, b: 58 };
+const W = 680, H = 400;
+
+function el(name, attrs) {
+  const e = document.createElementNS(SVG_NS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function fmt(x, d = 3) {
+  const s = Number(x).toFixed(d);
+  return s.replace(/\.?0+$/, "");
+}
+
+function drawPlot(idss, vp, q) {
+  const svg = document.getElementById("plot");
+  svg.innerHTML = "";
+  const x0 = M.l, y0 = H - M.b, x1 = W - M.r, y1 = M.t;
+  const sx = v => x0 + (v - vp) / (0 - vp) * (x1 - x0);
+  const sy = i => y0 - i / idss * (y0 - y1);
+
+  /* grid + ticks */
+  for (let k = 0; k <= 5; k++) {
+    const v = vp + (0 - vp) * k / 5;
+    const x = sx(v);
+    svg.appendChild(el("line", { x1: x, y1: y1, x2: x, y2: y0, stroke: "#e2ebf1", "stroke-width": 1 }));
+    const t = el("text", { x: x, y: y0 + 20, "text-anchor": "middle", "font-size": 12, fill: "#486275" });
+    t.textContent = fmt(v, 2);
+    svg.appendChild(t);
+  }
+  for (let k = 0; k <= 4; k++) {
+    const i = idss * k / 4;
+    const y = sy(i);
+    svg.appendChild(el("line", { x1: x0, y1: y, x2: x1, y2: y, stroke: "#e2ebf1", "stroke-width": 1 }));
+    const t = el("text", { x: x0 - 8, y: y + 4, "text-anchor": "end", "font-size": 12, fill: "#486275" });
+    t.textContent = fmt(i, 2);
+    svg.appendChild(t);
+  }
+
+  /* axes */
+  svg.appendChild(el("line", { x1: x0, y1: y0, x2: x1, y2: y0, stroke: "#547087", "stroke-width": 2 }));
+  svg.appendChild(el("line", { x1: x0, y1: y0, x2: x0, y2: y1, stroke: "#547087", "stroke-width": 2 }));
+
+  /* axis labels */
+  const xl = el("text", { x: (x0 + x1) / 2, y: H - 14, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#254d67" });
+  xl.textContent = "VGS (V)";
+  svg.appendChild(xl);
+  const yl = el("text", { x: 16, y: (y0 + y1) / 2, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#254d67", transform: `rotate(-90 16 ${(y0 + y1) / 2})` });
+  yl.textContent = "ID (mA)";
+  svg.appendChild(yl);
+
+  /* VP marker */
+  const xvp = sx(vp);
+  svg.appendChild(el("line", { x1: xvp, y1: y1, x2: xvp, y2: y0, stroke: "#c96a2e", "stroke-width": 1.5, "stroke-dasharray": "6 5" }));
+  const vpt = el("text", { x: xvp + 6, y: y1 + 14, "font-size": 12, fill: "#8a4b20" });
+  vpt.textContent = "VP = " + fmt(vp, 2) + " V";
+  svg.appendChild(vpt);
+
+  /* curve */
+  const N = 240;
+  let d = "";
+  for (let k = 0; k <= N; k++) {
+    const v = vp + (0 - vp) * k / N;
+    const r = shockley(v, idss, vp);
+    const x = sx(v), y = sy(r.id === null ? 0 : r.id);
+    d += (k ? "L" : "M") + x.toFixed(2) + " " + y.toFixed(2);
+  }
+  svg.appendChild(el("path", { d, fill: "none", stroke: "#07766e", "stroke-width": 3.5, "stroke-linejoin": "round" }));
+
+  /* IDSS label at VGS=0 */
+  const idssT = el("text", { x: sx(0) - 4, y: sy(idss) - 8, "text-anchor": "end", "font-size": 12, "font-weight": 700, fill: "#0d4f49" });
+  idssT.textContent = "IDSS = " + fmt(idss, 3) + " mA";
+  svg.appendChild(idssT);
+
+  /* Q marker */
+  if (q && q.validPoint) {
+    const qx = sx(q.vgs), qy = sy(q.id);
+    svg.appendChild(el("line", { x1: qx, y1: qy, x2: qx, y2: y0, stroke: "#a7c6c3", "stroke-dasharray": "5 5", "stroke-width": 1.5 }));
+    svg.appendChild(el("line", { x1: x0, y1: qy, x2: qx, y2: qy, stroke: "#a7c6c3", "stroke-dasharray": "5 5", "stroke-width": 1.5 }));
+    svg.appendChild(el("circle", { cx: qx, cy: qy, r: 7, fill: "#a65a2c", stroke: "#fff", "stroke-width": 2.5 }));
+    const qt = el("text", { x: qx + 12, y: qy - 10, "font-size": 13, "font-weight": 700, fill: "#8a4b20" });
+    qt.textContent = "Q";
+    svg.appendChild(qt);
+  }
+}
+
+/* ---------- transfer table ---------- */
+function renderTable(idss, vp) {
+  const tb = document.querySelector("#transferTable tbody");
+  tb.innerHTML = "";
+  const pts = [0, vp / 2, (3 * vp) / 4, vp];
+  for (const v of pts) {
+    const r = shockley(v, idss, vp);
+    const tr = document.createElement("tr");
+    const region = r.region === "cutoff" ? "Cutoff" : r.region === "shockley_active" ? "Shockley (active)" : "นอกขอบเขต";
+    tr.innerHTML = "<td>" + fmt(v, 3) + "</td><td>" + (r.id === null ? "—" : fmt(r.id, 4)) + "</td><td>" + region + "</td>";
+    tb.appendChild(tr);
+  }
+}
+
+/* ---------- transfer update ---------- */
+let currentQ = null;
+
+function updateTransfer() {
+  const idss = parseFloat(document.getElementById("idss").value);
+  const vp = parseFloat(document.getElementById("vp").value);
+  const msg = document.getElementById("transferMsg");
+  const err = validateParams(idss, vp);
+  if (err) {
+    msg.className = "msg err";
+    msg.textContent = "Error: " + err;
+    document.getElementById("plot").innerHTML = "";
+    document.querySelector("#transferTable tbody").innerHTML = "";
+    currentQ = null;
+    return;
+  }
+  msg.className = "msg ok";
+  msg.textContent = "ใช้ Shockley: ID = " + fmt(idss, 3) + " mA × (1 − VGS / " + fmt(vp, 3) + " V)² ในช่วง " + fmt(vp, 3) + " V ≤ VGS ≤ 0 V";
+  drawPlot(idss, vp, currentQ && currentQ.idss === idss && currentQ.vp === vp ? currentQ : null);
+  renderTable(idss, vp);
+}
+
+/* ---------- self-bias ---------- */
+function solveSelfBias(vdd, rd, rs, idss, vp) {
+  const f = id => {
+    const vgs = -id * rs;
+    const s = shockley(vgs, idss, vp);
+    return (s.id === null ? 0 : s.id) - id;
+  };
+  const hi = Math.min(idss, -vp / rs);
+  if (!(hi > 0)) return { error: "ช่วงค้นหาคำตอบว่าง — ตรวจ VP กับ RS" };
+
+  let lo = 0, fLo = f(lo), fHi = f(hi);
+  if (Math.abs(fLo) < 1e-9) { /* root at 0 */ }
+  else if (fLo * fHi > 0) return { error: "ไม่พบรากในช่วงฟิสิกส์ (0 ถึง " + fmt(hi, 4) + " mA)" };
+
+  let root = hi;
+  for (let k = 0; k < 200; k++) {
+    const mid = (lo + hi) / 2;
+    const fm = f(mid);
+    if (Math.abs(fm) < 1e-9 || (hi - lo) / 2 < 1e-9) { root = mid; break; }
+    if (fLo * fm < 0) { hi = mid; fHi = fm; } else { lo = mid; fLo = fm; }
+    root = mid;
+  }
+
+  const idq = root;
+  const vgsq = -idq * rs;
+  const vs = idq * rs;
+  const vd = vdd - idq * rd;
+  const vds = vdd - idq * (rd + rs);
+  const inRange = vgsq >= vp - 1e-9 && vgsq <= 1e-9;
+  const satLimit = vgsq - vp;
+  const satOk = vds >= satLimit - 1e-9;
+  const vdsOk = vds >= 0;
+  const valid = inRange && satOk && vdsOk;
+  return { idq, vgsq, vs, vd, vds, inRange, satOk, vdsOk, satLimit, valid, idss, vp };
+}
+
+function updateSelfBias() {
+  const out = document.getElementById("qout");
+  const vdd = parseFloat(document.getElementById("vdd").value);
+  const rd = parseFloat(document.getElementById("rd").value);
+  const rs = parseFloat(document.getElementById("rs").value);
+  const idss = parseFloat(document.getElementById("idss").value);
+  const vp = parseFloat(document.getElementById("vp").value);
+
+  const pErr = validateParams(idss, vp);
+  if (pErr) { out.innerHTML = '<div class="msg err">Error: ' + pErr + '</div>'; return; }
+  if (!Number.isFinite(vdd) || vdd <= 0) { out.innerHTML = '<div class="msg err">Error: VDD ต้องมากกว่า 0 V</div>'; return; }
+  if (!Number.isFinite(rd) || rd < 0) { out.innerHTML = '<div class="msg err">Error: RD ต้อง ≥ 0 kΩ</div>'; return; }
+  if (!Number.isFinite(rs) || rs <= 0) { out.innerHTML = '<div class="msg err">Error: RS ต้องมากกว่า 0 kΩ</div>'; return; }
+
+  const r = solveSelfBias(vdd, rd, rs, idss, vp);
+  if (r.error) { out.innerHTML = '<div class="msg err">Error: ' + r.error + '</div>'; return; }
+
+  const badge = r.valid
+    ? '<span class="badge ok">VALID · saturation Q-point</span>'
+    : '<span class="badge warn">WARNING · model not applicable</span>';
+
+  const checks = [
+    ["pass", "VP ≤ VGS ≤ 0", r.inRange],
+    ["pass", "VDS ≥ VGS − VP (saturation)", r.satOk],
+    ["pass", "VDS ≥ 0 (physical)", r.vdsOk]
+  ].map(([cls, label, ok]) => '<li class="' + (ok ? "pass" : "fail") + '">' + label + " → " + (ok ? "ผ่าน" : "ไม่ผ่าน") + "</li>").join("");
+
+  out.innerHTML =
+    '<div style="margin:12px 0 6px">' + badge + '</div>' +
+    '<div class="q">' +
+      '<div><b>' + fmt(r.idq, 4) + '</b><small>IDQ (mA)</small></div>' +
+      '<div><b>' + fmt(r.vgsq, 4) + '</b><small>VGSQ (V)</small></div>' +
+      '<div><b>' + fmt(r.vs, 4) + '</b><small>VS (V)</small></div>' +
+      '<div><b>' + fmt(r.vd, 4) + '</b><small>VD (V)</small></div>' +
+      '<div><b>' + fmt(r.vds, 4) + '</b><small>VDS (V)</small></div>' +
+    '</div>' +
+    '<ul class="checks">' + checks + '</ul>' +
+    (r.valid ? "" : '<div class="msg err" style="margin-top:12px">ผลนี้ไม่ใช่ Q-point ที่เชื่อถือได้: ' +
+      (!r.inRange ? "VGSQ หลุดช่วง Shockley. " : "") +
+      (!r.satOk ? "VDS (" + fmt(r.vds, 3) + " V) < VGS−VP (" + fmt(r.satLimit, 3) + " V) ทำให้สมมติฐาน saturation ใช้ไม่ได้. " : "") +
+      (!r.vdsOk ? "VDS ติดลบ ซึ่งไม่สมเหตุสมผลทางฟิสิกส์." : "") + '</div>');
+
+  currentQ = { idss, vp, vgs: r.vgsq, id: r.idq, validPoint: r.inRange && r.idq >= 0 };
+  drawPlot(idss, vp, currentQ);
+}
+
+/* ---------- wiring ---------- */
+["idss", "vp"].forEach(id => document.getElementById(id).addEventListener("input", updateTransfer));
+document.getElementById("solve").addEventListener("click", updateSelfBias);
+["vdd", "rd", "rs", "idss", "vp"].forEach(id => document.getElementById(id).addEventListener("input", () => {
+  if (document.getElementById("qout").innerHTML !== "") updateSelfBias();
+}));
+
+updateTransfer();
+updateSelfBias();
+</script>
+</body>
+</html>

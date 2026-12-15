@@ -7,7 +7,8 @@
 
 ## 2. Scope
 - **In scope:** N-channel JFET, DC transfer characteristic, DC self-bias (Shockley model), Python CLI + plot
-- **Out of scope:** AC analysis, MOSFET/BJT, SPICE/ngspice, Web/GUI, transient analysis
+- **Out of scope:** AC analysis, MOSFET/BJT, SPICE/ngspice, transient analysis, web framework/server (Flask/Django)
+- **Optional demo:** static `web/index.html` (single file, ไม่ใช้ server/library ภายนอก) เปิดเป็นไฟล์ในเครื่องได้ เพื่อสาธิตผลลัพธ์เดียวกับ CLI
 
 ## 3. Functional Requirements (FR)
 - **FR-01 (Transfer calculation):** ระบบต้องรับ `IDSS (mA)` และ `VP (V, negative)` และคำนวณค่า `ID (mA)` จากสมการ Shockley `ID = IDSS*(1-VGS/VP)^2` สำหรับช่วง `VP <= VGS <= 0`
@@ -64,4 +65,6 @@ flowchart LR
 - `src/main.py`: CLI commands (`transfer`, `self-bias`, `plot`) and user-facing output
 
 ## 8. Design Decision
-Design reviewed and approved by me. I chose a small CLI + separate model/solver modules because it matches the lab scope (no web/UI), makes manual verification easy, and keeps transfer calculation and self-bias solving testable independently.
+Design reviewed and approved by me. I chose a small CLI + separate model/solver modules because it matches the lab scope (no web/UI required), makes manual verification easy, and keeps transfer calculation and self-bias solving testable independently.
+
+ส่วน `web/index.html` เป็น demo เสริมแบบ static ล้วน (ไม่ใช้ server หรือ library ภายนอก) ใช้สมการและเงื่อนไขเดียวกับ `src/` เพื่อให้ตรวจผลเทียบกันได้ — ไม่ได้แทนที่ CLI ซึ่งเป็น deliverable หลัก
