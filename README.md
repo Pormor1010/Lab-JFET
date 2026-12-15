@@ -1,5 +1,13 @@
 ﻿# JFET Analyzer (ENG29 2121 - Lab 05)
 
+## ▶ เปิดเว็บแอป (ไม่ต้องติดตั้ง)
+
+**[คลิกเปิด JFET Analyzer บนเบราว์เซอร์](https://htmlpreview.github.io/?https://github.com/Pormor1010/Lab-JFET/blob/main/web/index.html)**
+
+หรือเปิดไฟล์ในเครื่อง: [`web/index.html`](web/index.html) (ดับเบิลคลิกไฟล์)
+
+> เว็บแอปเป็นไฟล์ HTML เดียว ใช้สมการเดียวกับ Python CLI — ไม่ต้องติดตั้งและไม่ต้องใช้ server
+
 โปรเจกต์เดี่ยว (Individual) สำหรับวิเคราะห์ **N-channel JFET (DC)**:
 - Transfer characteristic (Shockley model)
 - Self-bias Q-point solver + model validity checks
