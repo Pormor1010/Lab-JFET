@@ -28,15 +28,16 @@ def cmd_transfer(args: argparse.Namespace) -> int:
         print(f"ERROR: {check.message}")
         return 2
 
+    vgs_start = args.vp if args.vgs_start is None else args.vgs_start
+    vgs_end = args.vgs_end
+
     print(f"Transfer Characteristic (N-channel JFET)")
-    print(f"Inputs: IDSS={args.idss} mA, VP={args.vp} V, VGS range=[{args.vgs_start} V, {args.vgs_end} V]")
+    print(f"Inputs: IDSS={args.idss} mA, VP={args.vp} V, VGS range=[{vgs_start} V, {vgs_end} V]")
     print()
     print(f"{'VGS (V)':>10} {'ID (mA)':>12} {'Region':>18} {'Note'}")
     print("-" * 72)
 
     # show a few sample points including key cases
-    vgs_start = args.vp if args.vgs_start is None else args.vgs_start
-    vgs_end = args.vgs_end
     sample_vgs = [0.0, -0.5, -1.0, -2.0, -3.0, -4.0, args.vp]
     sample_vgs = sorted(set([v for v in sample_vgs if vgs_start - 1e-9 <= v <= vgs_end + 1e-9]))
     for vgs in sample_vgs:
