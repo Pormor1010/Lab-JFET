@@ -63,7 +63,7 @@ start web/index.html
 ```
 
 หน้าเว็บมี 3 ส่วน:
-- **Transfer Characteristic** — กรอก `IDSS`, `VP` แล้วดูกราฟ `ID (mA)` vs `VGS (V)` พร้อมจุดสำคัญ และ **เส้นไบแอสตัวเอง `ID = −VGS/RS`** ที่ตัดกับเส้นโค้งที่จุด Q
+- **Transfer Characteristic** — กรอก `IDSS`, `VP` แล้วดูกราฟ `ID (mA)` vs `VGS (V)` พร้อมจุดสำคัญ และ **เส้นไบแอสตัวเอง `ID = −VGS/RS`** ที่ตัดกับเส้นโค้งที่จุด Q — กรอก **`VGS`** เพื่อคำนวณ `ID` ที่จุดนั้นทีละจุด (เช่น `VGS=−2 V` → `ID=2 mA`) และแสดงจุดนั้นบนกราฟ
 - **Self-Bias Q-point** — กรอก `VDD`, `RD`, `RS` แล้วกด **Solve Q-point** เพื่อดู `IDQ, VGSQ, VS, VD, VDS` และสถานะ `VALID / WARNING`
 - **Output Characteristic & DC Load Line** — กราฟ `ID (mA)` vs `VDS (V)` แสดงเส้นคุณลักษณะที่ `VGS = 0 … 0.75VP` พร้อม **เส้นโหลด DC `ID = (VDD − VDS)/(RD + RS)`** และจุด Q
 
