@@ -46,6 +46,12 @@ tr:nth-child(even) td{background:#f9fbfd}
 .checks li::before{position:absolute;left:0;font-weight:700}
 .checks li.pass::before{content:"✓";color:var(--teal)}
 .checks li.fail::before{content:"✕";color:var(--warm)}
+.hint{font-size:.85rem;color:var(--muted);margin:0 0 12px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted);margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend i{display:inline-block;width:20px;height:0;border-top:2px solid var(--teal)}
+.legend i.load{border-top:3px solid var(--warm)}
+.legend i.dot{width:11px;height:11px;border:0;border-radius:50%;background:var(--warm)}
 footer{max-width:1080px;margin:auto;padding:4px 20px 30px;color:var(--muted);font-size:.8rem}
 code{background:#eaf0f5;border-radius:3px;padding:1px 4px;font-size:.88em}
 @media(max-width:640px){main{padding:12px}.card{padding:15px}}
@@ -79,6 +85,17 @@ code{background:#eaf0f5;border-radius:3px;padding:1px 4px;font-size:.88em}
 </div>
 <button id="solve" type="button">Solve Q-point</button>
 <div id="qout"></div>
+</section>
+
+<section class="card">
+<h2>3 · Output Characteristic &amp; DC Load Line</h2>
+<p class="hint">เส้นโหลด DC: <code>ID = (VDD − VDS) / (RD + RS)</code> — จุดตัดของเส้นโหลดกับเส้นคุณลักษณะที่ <code>VGS = VGSQ</code> คือจุด Q</p>
+<div class="plot"><svg id="plot2" viewBox="0 0 680 400" role="img" aria-label="กราฟ Output Characteristic และ DC Load Line ของ N-channel JFET"></svg></div>
+<div class="legend">
+  <span><i></i>ID–VDS ที่ VGS = 0, 0.25VP, 0.5VP, 0.75VP</span>
+  <span><i class="load"></i>เส้นโหลด DC (RD + RS)</span>
+  <span><i class="dot"></i>จุด Q</span>
+</div>
 </section>
 </main>
 
@@ -119,7 +136,7 @@ function fmt(x, d = 3) {
   return s.replace(/\.?0+$/, "");
 }
 
-function drawPlot(idss, vp, q) {
+function drawPlot(idss, vp, rs, q) {
   const svg = document.getElementById("plot");
   svg.innerHTML = "";
   const x0 = M.l, y0 = H - M.b, x1 = W - M.r, y1 = M.t;
@@ -179,6 +196,19 @@ function drawPlot(idss, vp, q) {
   idssT.textContent = "IDSS = " + fmt(idss, 3) + " mA";
   svg.appendChild(idssT);
 
+  /* self-bias line ID = -VGS/RS */
+  if (rs && rs > 0) {
+    let endV = vp, endI = -vp / rs;
+    if (endI > idss) { endI = idss; endV = -idss * rs; }
+    svg.appendChild(el("line", {
+      x1: sx(0), y1: sy(0), x2: sx(endV), y2: sy(endI),
+      stroke: "#c96a2e", "stroke-width": 2, "stroke-dasharray": "7 5"
+    }));
+    const lbl = el("text", { x: x0 + 12, y: y1 + 36, "font-size": 12, fill: "#8a4b20" });
+    lbl.textContent = "เส้นไบแอสตัวเอง: ID = −VGS/RS";
+    svg.appendChild(lbl);
+  }
+
   /* Q marker */
   if (q && q.validPoint) {
     const qx = sx(q.vgs), qy = sy(q.id);
@@ -223,7 +253,9 @@ function updateTransfer() {
   }
   msg.className = "msg ok";
   msg.textContent = "ใช้ Shockley: ID = " + fmt(idss, 3) + " mA × (1 − VGS / " + fmt(vp, 3) + " V)² ในช่วง " + fmt(vp, 3) + " V ≤ VGS ≤ 0 V";
-  drawPlot(idss, vp, currentQ && currentQ.idss === idss && currentQ.vp === vp ? currentQ : null);
+  const rs = parseFloat(document.getElementById("rs").value);
+  const rsOk = Number.isFinite(rs) && rs > 0 ? rs : null;
+  drawPlot(idss, vp, rsOk, currentQ && currentQ.idss === idss && currentQ.vp === vp ? currentQ : null);
   renderTable(idss, vp);
 }
 
@@ -265,6 +297,8 @@ function solveSelfBias(vdd, rd, rs, idss, vp) {
 
 function updateSelfBias() {
   const out = document.getElementById("qout");
+  const svg2 = document.getElementById("plot2");
+  if (svg2) svg2.innerHTML = "";
   const vdd = parseFloat(document.getElementById("vdd").value);
   const rd = parseFloat(document.getElementById("rd").value);
   const rs = parseFloat(document.getElementById("rs").value);
@@ -305,12 +339,90 @@ function updateSelfBias() {
       (!r.satOk ? "VDS (" + fmt(r.vds, 3) + " V) < VGS−VP (" + fmt(r.satLimit, 3) + " V) ทำให้สมมติฐาน saturation ใช้ไม่ได้. " : "") +
       (!r.vdsOk ? "VDS ติดลบ ซึ่งไม่สมเหตุสมผลทางฟิสิกส์." : "") + '</div>');
 
-  currentQ = { idss, vp, vgs: r.vgsq, id: r.idq, validPoint: r.inRange && r.idq >= 0 };
-  drawPlot(idss, vp, currentQ);
+  currentQ = { idss, vp, rs, vgs: r.vgsq, id: r.idq, validPoint: r.inRange && r.idq >= 0 };
+  drawPlot(idss, vp, rs, currentQ);
+  drawOutputPlot(vdd, rd, rs, idss, vp, r);
+}
+
+/* ---------- output characteristic + DC load line ---------- */
+function drawOutputPlot(vdd, rd, rs, idss, vp, q) {
+  const svg = document.getElementById("plot2");
+  if (!svg) return;
+  svg.innerHTML = "";
+  const x0 = M.l, y0 = H - M.b, x1 = W - M.r, y1 = M.t;
+  const sx = v => x0 + v / vdd * (x1 - x0);
+  const sy = i => y0 - Math.min(i, idss) / idss * (y0 - y1);
+
+  /* grid + ticks */
+  for (let k = 0; k <= 5; k++) {
+    const v = vdd * k / 5, x = sx(v);
+    svg.appendChild(el("line", { x1: x, y1: y1, x2: x, y2: y0, stroke: "#e2ebf1", "stroke-width": 1 }));
+    const t = el("text", { x, y: y0 + 20, "text-anchor": "middle", "font-size": 12, fill: "#486275" });
+    t.textContent = fmt(v, 2); svg.appendChild(t);
+  }
+  for (let k = 0; k <= 4; k++) {
+    const i = idss * k / 4, y = sy(i);
+    svg.appendChild(el("line", { x1: x0, y1: y, x2: x1, y2: y, stroke: "#e2ebf1", "stroke-width": 1 }));
+    const t = el("text", { x: x0 - 8, y: y + 4, "text-anchor": "end", "font-size": 12, fill: "#486275" });
+    t.textContent = fmt(i, 2); svg.appendChild(t);
+  }
+  svg.appendChild(el("line", { x1: x0, y1: y0, x2: x1, y2: y0, stroke: "#547087", "stroke-width": 2 }));
+  svg.appendChild(el("line", { x1: x0, y1: y0, x2: x0, y2: y1, stroke: "#547087", "stroke-width": 2 }));
+  const xl = el("text", { x: (x0 + x1) / 2, y: H - 14, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#254d67" });
+  xl.textContent = "VDS (V)"; svg.appendChild(xl);
+  const yl = el("text", { x: 16, y: (y0 + y1) / 2, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "#254d67", transform: "rotate(-90 16 " + ((y0 + y1) / 2) + ")" });
+  yl.textContent = "ID (mA)"; svg.appendChild(yl);
+
+  const vpo = -vp;
+  const triode = (vgs, vds) => (2 * idss / (vpo * vpo)) * ((vgs + vpo) * vds - vds * vds / 2);
+  const satId = vgs => idss * Math.pow(1 - vgs / vp, 2);
+
+  /* output curves for VGS = 0, 0.25VP, 0.5VP, 0.75VP */
+  const vgsList = [0, 0.25 * vp, 0.5 * vp, 0.75 * vp];
+  for (const vgs of vgsList) {
+    const vdsSat = vgs + vpo;
+    let d = "";
+    const steps = 100;
+    for (let k = 0; k <= steps; k++) {
+      const vds = Math.min(vdsSat, vdd) * k / steps;
+      d += (k ? "L" : "M") + sx(vds).toFixed(2) + " " + sy(triode(vgs, vds)).toFixed(2);
+    }
+    if (vdsSat < vdd) d += "L" + sx(vdd).toFixed(2) + " " + sy(satId(vgs)).toFixed(2);
+    svg.appendChild(el("path", { d, fill: "none", stroke: "#07766e", "stroke-width": 2, opacity: vgs === 0 ? 1 : 0.6 }));
+
+    const idEnd = vdd <= vdsSat ? triode(vgs, vdd) : satId(vgs);
+    const lt = el("text", { x: x1 - 6, y: sy(idEnd) - 7, "text-anchor": "end", "font-size": 10.5, fill: "#0d4f49" });
+    lt.textContent = "VGS=" + fmt(vgs, 2) + " V";
+    svg.appendChild(lt);
+  }
+
+  /* DC load line: ID = (VDD - VDS) / (RD + RS) */
+  let lx0 = 0, ly0 = vdd / (rd + rs);
+  if (ly0 > idss) { ly0 = idss; lx0 = vdd - idss * (rd + rs); }
+  svg.appendChild(el("line", { x1: sx(lx0), y1: sy(ly0), x2: sx(vdd), y2: sy(0), stroke: "#c96a2e", "stroke-width": 2.5 }));
+  const lmid = el("text", {
+    x: sx((lx0 + vdd) / 2) + 8,
+    y: sy(ly0 / 2) - 10,
+    "font-size": 12, "font-weight": 700, fill: "#8a4b20"
+  });
+  lmid.textContent = "DC load line";
+  svg.appendChild(lmid);
+
+  /* Q point */
+  if (q) {
+    const qx = sx(Math.max(0, Math.min(q.vds, vdd)));
+    const qy = sy(Math.max(0, Math.min(q.idq, idss)));
+    svg.appendChild(el("line", { x1: qx, y1: qy, x2: qx, y2: y0, stroke: "#a7c6c3", "stroke-dasharray": "5 5", "stroke-width": 1.5 }));
+    svg.appendChild(el("line", { x1: x0, y1: qy, x2: qx, y2: qy, stroke: "#a7c6c3", "stroke-dasharray": "5 5", "stroke-width": 1.5 }));
+    svg.appendChild(el("circle", { cx: qx, cy: qy, r: 7, fill: "#a65a2c", stroke: "#fff", "stroke-width": 2.5 }));
+    const qt = el("text", { x: qx + 12, y: qy - 10, "font-size": 13, "font-weight": 700, fill: "#8a4b20" });
+    qt.textContent = "Q";
+    svg.appendChild(qt);
+  }
 }
 
 /* ---------- wiring ---------- */
-["idss", "vp"].forEach(id => document.getElementById(id).addEventListener("input", updateTransfer));
+["idss", "vp", "rs"].forEach(id => document.getElementById(id).addEventListener("input", updateTransfer));
 document.getElementById("solve").addEventListener("click", updateSelfBias);
 ["vdd", "rd", "rs", "idss", "vp"].forEach(id => document.getElementById(id).addEventListener("input", () => {
   if (document.getElementById("qout").innerHTML !== "") updateSelfBias();
